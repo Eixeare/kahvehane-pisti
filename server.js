@@ -7,7 +7,10 @@ const Pisti = require('./engine.js');
 
 const PORT = process.env.PORT || 3000;
 const SPEED = Number(process.env.SPEED || 1);           // test için beklemeleri kısaltır
-const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+const INDEX_PATHS = [path.join(__dirname, 'index.html'), path.join(__dirname, 'public', 'index.html')];
+const INDEX_FILE = INDEX_PATHS.find(p => fs.existsSync(p));
+if (!INDEX_FILE) { console.error('index.html bulunamadı. Dosyayı server.js ile aynı klasöre koy.'); process.exit(1); }
+const INDEX = fs.readFileSync(INDEX_FILE);
 const CHAT = ['Selamünaleyküm', 'Eline sağlık ortak', 'Şansa bak!', 'Hadi be abi!', 'Çaylar benden'];
 const REPLY = [['Aleykümselam!', 'Hoş geldin, otur.'], ['Sağ ol, daha dur.', 'Biz bu işi biliriz.'],
   ['Şans değil, ustalık.', 'Kıskanma, oyna.'], ['Acele işe şeytan karışır.', 'Çayını iç, sabret.'], ['Eyvallah!', 'Demli olsun.']];
