@@ -1,0 +1,506 @@
+<title>Kahvehane Pişti</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;900&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Düzen: tam ekran 3B masa; üstte skor, altta elin ve laf düğmeleri */
+:root{color-scheme:dark;--bg:#1b120c;--panel:rgba(30,19,12,.86);--line:#7a5530;--fg:#f6ead7;--muted:#c4ab8a;--brass:#e0a84a;--tea:#a8321c;--card:#fbf6ea;--ink:#1d1a17;--red:#b3261e;--display:'Alegreya',Georgia,serif;--body:'Alegreya Sans',system-ui,sans-serif}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;overflow:hidden}
+#app{position:relative;width:100%;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+#score{position:absolute;top:10px;left:max(12px,env(safe-area-inset-left,0px));padding:8px 12px;font-variant-numeric:tabular-nums}
+#score div{display:flex;gap:16px;justify-content:space-between}
+#score b{font-family:var(--display);font-size:18px}
+#score small{color:var(--muted);display:block}
+#sound{position:absolute;top:10px;right:max(12px,env(safe-area-inset-right,0px))}
+button{font:500 14px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--brass)}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+#bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#msg{padding:5px 14px;text-align:center;font-weight:700}
+#hand{display:flex;justify-content:center;gap:8px;height:116px;align-items:flex-end}
+.card{pointer-events:auto;width:74px;height:106px;padding:0;background:var(--card);color:var(--ink);border:1px solid #8d7b62;border-radius:7px;position:relative;box-shadow:0 5px 12px #0008;transition:transform .15s}
+.card.red{color:var(--red)}
+.card .c{position:absolute;top:4px;left:6px;font:900 21px/1 var(--display);text-align:center}
+.card .c span{display:block;font-size:17px}
+.card .m{position:absolute;right:7px;bottom:4px;font-size:44px;line-height:1}
+.card:not(:disabled):hover,.card:not(:disabled):focus-visible{transform:translateY(-12px)}
+.card:disabled{cursor:default;filter:brightness(.72)}
+#chat{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;pointer-events:auto}
+#chat button{padding:6px 10px}
+.bubble{position:absolute;transform:translate(-50%,-100%);background:var(--card);color:var(--ink);padding:6px 11px;border-radius:12px;font-weight:700;max-width:170px;width:max-content;text-align:center;pointer-events:none;box-shadow:0 4px 10px #0007;z-index:2}
+.tag{position:absolute;transform:translate(-50%,0);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:1px 10px;font-size:13px;white-space:nowrap;pointer-events:none}
+.tag.on{background:var(--brass);color:var(--ink);font-weight:700}
+#flash{position:absolute;top:30%;left:0;right:0;text-align:center;font:900 clamp(46px,12vw,110px) var(--display);color:var(--brass);text-shadow:0 5px 0 var(--tea),0 8px 24px #000;pointer-events:none;opacity:0;z-index:3}
+#flash.show{animation:pop 1.6s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.4) rotate(-8deg)}15%,75%{opacity:1;transform:scale(1) rotate(-3deg)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#flash.show{animation-timing-function:steps(1)}.card{transition:none}}
+#modal{position:absolute;inset:0;display:grid;place-items:center;background:#0008;padding:16px;z-index:5}
+#modal .panel{padding:20px 22px;max-width:420px;width:100%;max-height:100%;overflow:auto;box-sizing:border-box;background:#24170e}
+h1,h2{font-family:var(--display);margin:0 0 8px;color:var(--brass);text-wrap:balance}
+#modal p{margin:6px 0;line-height:1.45}
+table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-variant-numeric:tabular-nums}
+td,th{padding:4px 0;border-bottom:1px solid #6b4a2c66;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.go{background:var(--tea);border-color:var(--brass);font-size:17px;font-weight:700;width:100%;padding:11px}
+.menu #bottom,.menu #score,.menu .tag{display:none!important}
+.f{display:block;margin:6px 0;text-align:left}
+#box input{font:500 16px var(--body);color:var(--fg);background:#00000055;border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%;box-sizing:border-box;margin-top:4px}
+.row{display:flex;gap:8px;align-items:center}.row input{text-transform:uppercase;letter-spacing:.25em;text-align:center;margin:0}
+#box .row button{width:auto;white-space:nowrap}
+#box>button{width:100%;margin-top:8px}
+.note{color:var(--brass);min-height:1.3em;margin:8px 0 0;word-break:break-all}
+#box ol{list-style:none;padding:0;margin:10px 0}#box li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #6b4a2c66}
+#box li span{color:var(--muted)}
+#modal.title{background:linear-gradient(#0009,#0000 35%,#0000 55%,#000b);align-items:end}
+#modal.title .panel{background:none;border:0;max-width:460px;text-align:center;padding:0 0 max(28px,env(safe-area-inset-bottom,0px))}
+#modal.title h1{font-size:clamp(40px,10vw,76px);line-height:.95;margin:0 0 4px;text-shadow:0 4px 0 var(--tea),0 8px 22px #000}
+.sub{color:var(--fg);margin:0 0 18px;font-weight:500;text-shadow:0 2px 8px #000}
+.menu-btns{display:flex;flex-direction:column;gap:10px}
+.menu-btns button{width:100%;padding:12px;font-size:17px;background:#24170ecc}
+.menu-btns .go{background:var(--tea)}
+.menu-btns button:disabled{opacity:.55;cursor:default}
+@media (max-width:480px){.card{width:66px;height:96px}.card .m{font-size:36px}#hand{height:106px}#chat button{font-size:13px;padding:5px 8px}#score{font-size:13px}}
+@media (max-height:480px){.card{width:54px;height:76px}.card .m{font-size:28px}.card .c{font-size:16px}.card .c span{font-size:13px}#hand{height:84px}#chat{display:none}}
+</style>
+<div id="app">
+  <canvas id="scene" aria-label="Kahvehane masası"></canvas>
+  <div id="labels"></div>
+  <div id="score" class="panel"></div>
+  <button id="sound" aria-pressed="true">Ses: açık</button>
+  <div id="flash" aria-live="polite"></div>
+  <div id="bottom">
+    <div id="msg" class="panel" aria-live="polite">Masa hazır</div>
+    <div id="hand"></div>
+    <div id="chat"></div>
+  </div>
+  <div id="modal" class="title"><div class="panel" id="box"></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*ENGINE*/
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const SYM={S:'♠',H:'♥',D:'♦',C:'♣'}, SNAME={S:'maça',H:'kupa',D:'karo',C:'sinek'};
+const NAMES=['Sen','Rıza','Hasan Abi','Cemal Dayı'];
+const red=c=>c.s==='H'||c.s==='D';
+const rl=r=>({J:'V',Q:'Q',K:'K'}[r]||r);
+const label=c=>SNAME[c.s]+' '+({A:'as',J:'vale',Q:'kız',K:'papaz'}[c.r]||c.r);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const ONLINE=/*ONLINE*/false;
+
+/* ---------- 3B sahne ---------- */
+let renderer;
+try{ if(!window.THREE) throw 0; renderer=new THREE.WebGLRenderer({canvas:$('scene'),antialias:true}); }
+catch(e){ $('box').innerHTML='<h2>Masa kurulamadı</h2><p>3B görüntü açılamadı. Sayfayı yenile ya da güncel bir tarayıcıda dene.</p>'; return; }
+const T=THREE;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(); scene.background=new T.Color(0x1b120c); scene.fog=new T.Fog(0x1b120c,9,19);
+const cam=new T.PerspectiveCamera(60,1,.1,50); cam.rotation.order='YXZ';
+scene.add(new T.HemisphereLight(0xffe6c0,0x2a1a10,.55));
+const lamp=new T.PointLight(0xffc477,.9,12,1.5); lamp.position.set(0,2.7,0); lamp.castShadow=true; lamp.shadow.mapSize.set(1024,1024); lamp.shadow.bias=-.002; scene.add(lamp);
+const fill=new T.PointLight(0xffb060,.35,14); fill.position.set(-3,2.5,-4); scene.add(fill);
+
+const mat=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o));
+function mesh(g,m,x=0,y=0,z=0,parent=scene){ const o=new T.Mesh(g,m); o.position.set(x,y,z); o.castShadow=o.receiveShadow=true; parent.add(o); return o; }
+const box=(w,h,d,m,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+const cyl=(a,b,h,m,x,y,z,p,s=24)=>mesh(new T.CylinderGeometry(a,b,h,s),m,x,y,z,p);
+const ball=(r,m,x,y,z,p)=>mesh(new T.SphereGeometry(r,20,16),m,x,y,z,p);
+function tex(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new T.CanvasTexture(c); t.anisotropy=8; return t; }
+
+// zemin: karo taşlar
+const floorT=tex(256,256,g=>{ for(let i=0;i<4;i++)for(let j=0;j<4;j++){ g.fillStyle=(i+j)%2?'#5b3d29':'#8a6a4a'; g.fillRect(i*64,j*64,64,64);} });
+floorT.wrapS=floorT.wrapT=T.RepeatWrapping; floorT.repeat.set(6,6);
+const floor=mesh(new T.PlaneGeometry(18,18),mat(0xffffff,{map:floorT}),0,-1.15,0); floor.rotation.x=-Math.PI/2;
+// duvarlar ve lambri
+const wallM=mat(0x8c7a55), woodM=mat(0x4a2c17,{roughness:.65});
+[[0,-6.5,0],[-6.5,0,Math.PI/2],[6.5,0,-Math.PI/2],[0,6.5,Math.PI]].forEach(([x,z,ry])=>{
+  const g=new T.Group(); g.position.set(x,0,z); g.rotation.y=ry; scene.add(g);
+  box(13,5,.1,wallM,0,1.35,0,g); box(13,1.5,.14,woodM,0,-.4,.03,g); box(13,.08,.2,woodM,0,.4,.05,g);
+});
+function sign(text,w,h,x,y,z){ const t=tex(512,Math.round(512*h/w),(g,W,H)=>{ g.fillStyle='#1f4034'; g.fillRect(0,0,W,H); g.strokeStyle='#e0a84a'; g.lineWidth=10; g.strokeRect(12,12,W-24,H-24); g.fillStyle='#f6ead7'; g.textAlign='center'; g.textBaseline='middle'; g.font='bold 36px Georgia,serif'; g.fillText(text,W/2,H/2); });
+  mesh(new T.PlaneGeometry(w,h),mat(0xffffff,{map:t}),x,y,z); }
+sign('DOSTLAR KIRAATHANESİ',3.2,.65,0,2.05,-6.4);
+// pencereler
+for(const x of [-4,4]){ box(1.9,1.8,.08,woodM,x,1.45,-6.42); mesh(new T.PlaneGeometry(1.7,1.6),new T.MeshBasicMaterial({color:0x34506e}),x,1.45,-6.36); box(.07,1.6,.05,woodM,x,1.45,-6.34); box(1.7,.07,.05,woodM,x,1.45,-6.34); }
+// çay ocağı ve semaver
+box(2.4,1.2,.8,woodM,0,-.55,-5.95); const brass=mat(0xc59a45,{metalness:.7,roughness:.35});
+cyl(.28,.34,.6,brass,-.5,.36,-5.95); cyl(.18,.28,.15,brass,-.5,.73,-5.95); ball(.17,mat(0x9c3323),-.5,.95,-5.95);
+for(const x of [-4,4]){ const l=new T.PointLight(0xffc880,.55,8,1.5); l.position.set(x,2.5,0); scene.add(l); }
+// avize
+cyl(.01,.01,1.4,woodM,0,3.75,0); const shade=cyl(.12,.5,.3,mat(0x1f4034,{side:T.DoubleSide}),0,3.0,0); shade.castShadow=false;
+const bulb=new T.Mesh(new T.SphereGeometry(.1,12,10),new T.MeshBasicMaterial({color:0xffe2a8})); bulb.position.set(0,2.88,0); scene.add(bulb);
+// masa
+cyl(1.55,1.55,.09,woodM,0,-.06,0,scene,64);
+const feltT=tex(512,512,(g,w)=>{ g.fillStyle='#1e5a3c'; g.fillRect(0,0,w,w); for(let i=0;i<9000;i++){ g.fillStyle=Math.random()<.5?'#ffffff0c':'#00000014'; g.fillRect(Math.random()*w,Math.random()*w,2,2);} g.strokeStyle='#e0a84a66'; g.lineWidth=5; g.beginPath(); g.arc(w/2,w/2,236,0,7); g.stroke(); });
+const felt=mesh(new T.CircleGeometry(1.45,64),mat(0xffffff,{map:feltT,roughness:1}),0,-.012,0); felt.rotation.x=-Math.PI/2;
+cyl(.13,.18,1,woodM,0,-.6,0); cyl(.65,.7,.06,woodM,0,-1.12,0);
+
+function chair(x,z,ry,p=scene){ const g=new T.Group(); g.position.set(x,0,z); g.rotation.y=ry; p.add(g);
+  box(.8,.07,.75,woodM,0,-.45,0,g); for(const a of [-.34,.34]) for(const b of [-.31,.31]) box(.07,.7,.07,woodM,a,-.8,b,g);
+  for(const a of [-.34,.34]) box(.07,1.1,.07,woodM,a,.1,-.33,g); box(.75,.18,.05,woodM,0,.5,-.33,g); box(.75,.08,.04,woodM,0,.15,-.33,g); }
+// ince belli çay bardağı
+const glassPts=[[0,0],[.055,0],[.07,.03],[.048,.1],[.045,.13],[.075,.21],[.08,.23]].map(p=>new T.Vector2(...p));
+function tea(x,z,y=0,p=scene){ const t=new T.Group(); t.position.set(x,y,z); p.add(t); cyl(.1,.085,.016,mat(0xe8e0d0),0,0,0,t);
+  mesh(new T.LatheGeometry(glassPts.slice(0,6),16),mat(0xa8321c,{transparent:true,opacity:.88,roughness:.2}),0,.01,0,t);
+  const g=mesh(new T.LatheGeometry(glassPts,16),mat(0xdfefff,{transparent:true,opacity:.28,roughness:.05,side:T.DoubleSide}),0,.012,0,t); g.scale.set(1.06,1,1.06); g.castShadow=false; return t; }
+// sehpa: iki çay ve bir küllük
+function stand(x,z,p=scene){ const g=new T.Group(); g.position.set(x,0,z); p.add(g);
+  cyl(.28,.28,.045,woodM,0,-.2,0,g); cyl(.035,.05,.92,woodM,0,-.68,0,g); cyl(.19,.22,.04,woodM,0,-1.13,0,g);
+  const glass=mat(0x9fb4ba,{metalness:.5,roughness:.25}); cyl(.085,.07,.04,glass,.05,-.16,.12,g);
+  const rim=mesh(new T.TorusGeometry(.075,.014,8,20),glass,.05,-.138,.12,g); rim.rotation.x=Math.PI/2;
+  cyl(.055,.055,.006,mat(0x55504a),.05,-.137,.12,g);
+  return [tea(-.13,-.02,-.17,g),tea(.1,-.12,-.17,g)]; }
+const ourTeas=[...stand(1.5,1.3),...stand(-1.5,-1.4)];
+
+// oyuncular
+const people={};
+function sitter(x,z,o,parent=scene){ const g=new T.Group(); g.position.set(x,0,z); g.rotation.y=Math.atan2(-x,-z); parent.add(g); chair(0,-.05,0,g);
+  const skin=mat(o.skin), shirt=mat(o.shirt), hair=mat(o.hair);
+  box(.55,.2,.5,mat(0x2b2b33),0,-.34,.1,g);
+  const torso=cyl(.25,.33,.8,shirt,0,.14,0,g); torso.scale.z=.7;
+  const sh=ball(.26,shirt,0,.52,0,g); sh.scale.set(1.35,.55,.8);
+  const head=new T.Group(); head.position.set(0,.88,.03); g.add(head);
+  ball(.21,skin,0,0,0,head).scale.y=1.1;
+  for(const s of [-1,1]){ ball(.026,mat(0x111111),s*.075,.035,.19,head); box(.085,.022,.03,hair,s*.075,.095,.19,head).rotation.z=-s*.12;
+    ball(.04,skin,s*.21,0,0,head); const m=ball(.05,hair,s*.05,-.075,.19,head); m.scale.set(1.5,.55,.6); m.rotation.z=-s*.25; }
+  ball(.043,skin,0,-.015,.215,head);
+  if(o.cap){ const c=ball(.225,mat(o.cap),0,.12,-.01,head); c.scale.set(1.05,.58,1.08); box(.26,.025,.16,mat(o.cap),0,.15,.21,head); }
+  else { const h=ball(.22,hair,0,.07,-.045,head); h.scale.set(1.03,.95,.95); }
+  const arms=[-1,1].map(s=>{ const a=new T.Group(); a.position.set(s*.34,.45,0); g.add(a);
+    const up=new T.Vector3(0,0,0), el=new T.Vector3(s*.07,-.3,.16), ha=new T.Vector3(-s*.14,-.36,.58);
+    for(const [u,v] of [[up,el],[el,ha]]){ const d=v.clone().sub(u); const c=cyl(.065,.075,d.length(),shirt,0,0,0,a,12); c.position.copy(u).addScaledVector(d,.5); c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()); }
+    ball(.075,skin,ha.x,ha.y,ha.z,a); return a; });
+  return {g,head,arms,wave:0,phase:Math.random()*9};
+}
+const person=(p,x,z,o)=>people[p]=sitter(x,z,o);
+person(1,1.95,0,{skin:0xc98f69,shirt:0x7b2d2d,hair:0x1c120c});
+person(2,0,-1.95,{skin:0xd9a47c,shirt:0x2f4a66,hair:0x3a2a1e,cap:0x4d4a42});
+person(3,-1.95,0,{skin:0xc4906c,shirt:0x6b6a3a,hair:0xb9b4aa,cap:0x2c2a28});
+chair(0,2.35,Math.PI);
+
+
+/* ---------- okey 101 masaları ---------- */
+const OKEY=['#1d1a17','#b3261e','#1f5fa8','#c98200'];
+const tileMs=Array.from({length:12},(_,i)=>mat(0xffffff,{map:tex(64,90,(g,W,H)=>{ g.fillStyle='#f4ecd8'; g.fillRect(0,0,W,H); g.fillStyle=OKEY[i%4]; g.textAlign='center'; g.font='bold 40px Georgia,serif'; g.fillText(String((i*5)%13+1),W/2,44); g.beginPath(); g.arc(W/2,68,7,0,7); g.fill(); })}));
+const ivory=mat(0xe8dfc6), cloth=mat(0x7a2e28,{roughness:1});
+const tileG=new T.BoxGeometry(.062,.09,.022);
+const tile=(i,x,y,z,p)=>mesh(tileG,i<0?ivory:[ivory,ivory,ivory,ivory,tileMs[i%12],ivory],x,y,z,p);
+const MEN=[0x7b2d2d,0x2f4a66,0x6b6a3a,0x55555c,0x8a6a3c,0x3f5b4a,0x77485f,0xb0a48c];
+const man=n=>({skin:[0xc98f69,0xd9a47c,0xc4906c,0xb57e5c][n%4],shirt:MEN[n%8],hair:[0x1c120c,0x3a2a1e,0xb9b4aa,0x2a1a10,0x777068][n%5],cap:n%3===0?[0x4d4a42,0x2c2a28,0x5a4632][n%9/3|0]:0});
+const okey=[];
+[[-3.9,-3.7],[3.9,-3.7],[-4.5,.8],[4.5,.8],[-3.1,4.3],[3.1,4.3]].forEach(([x,z],n)=>{
+  const g=new T.Group(); g.position.set(x,0,z); scene.add(g);
+  box(1.4,.08,1.4,woodM,0,-.09,0,g); box(1.24,.012,1.24,cloth,0,-.045,0,g); cyl(.08,.12,1,woodM,0,-.63,0,g); cyl(.45,.5,.05,woodM,0,-1.12,0,g);
+  const seats=[0,1,2,3].map(k=>{ const a=k*Math.PI/2, m=sitter(Math.sin(a)*1.05,Math.cos(a)*1.05,man(n*4+k),g);
+    m.g.scale.setScalar(.92); m.g.position.y=-.06;
+    const r=new T.Group(); r.rotation.y=a; g.add(r);              // ıstaka
+    box(.8,.035,.13,woodM,0,-.02,.48,r); box(.8,.09,.025,woodM,0,.015,.425,r);
+    for(let row=0;row<2;row++) for(let i=0;i<11-row*3;i++){ const t=tile(n+k*3+row*5+i*7,(i-(10-row*3)/2)*.068,.035+row*.062,.51-row*.05,r); t.rotation.x=-.3; }
+    return m; });
+  for(let i=0;i<14;i++){ const t=tile(-1,(i%7-3)*.07,-.015+(i/7|0)*.024,-.03,g); t.rotation.x=-Math.PI/2; }
+  const flying=tile(n,0,0,0,g); flying.rotation.x=-Math.PI/2; flying.visible=false;
+  const mine=stand(1.0,1.0,g), other=stand(-1.0,-1.0,g);
+  g.traverse(o=>o.castShadow=false);
+  okey.push({g,seats,flying,teas:[...mine,...other],offset:n*.55});
+});
+// ıstakadan masaya taş: sırayla her oyuncu çeker ve atar
+function animateOkey(now){ okey.forEach(t=>{ const s=now/2200+t.offset, turn=Math.floor(s)%4, k=s%1;
+  t.seats.forEach((m,i)=>{ const on=i===turn; m.head.rotation.y=on?0:Math.sin(now/1700+m.phase)*.3; m.head.rotation.x=on?.22:0;
+    m.arms[0].rotation.x=on?-Math.sin(Math.PI*k)*.35:0; });
+  const a=turn*Math.PI/2, from=k<.5?[0,-.03]:[Math.sin(a)*.34,Math.cos(a)*.34], to=k<.5?[Math.sin(a)*.34,Math.cos(a)*.34]:[Math.sin(a+.8)*.5,Math.cos(a+.8)*.5], e=(k*2)%1;
+  t.flying.visible=true; t.flying.position.set(from[0]+(to[0]-from[0])*e,.02+Math.sin(Math.PI*e)*.12,from[1]+(to[1]-from[1])*e); }); }
+
+/* ---------- Çaycı Nuri ---------- */
+const nuri=(()=>{ const g=new T.Group(); scene.add(g);
+  const skin=mat(0xd49b74), shirt=mat(0xe9e4d8), vest=mat(0x7d1f22), trouser=mat(0x25252c), hair=mat(0x8b857c), steel=mat(0xc9c4b8,{metalness:.7,roughness:.3});
+  const legs=[-1,1].map(s=>{ const l=new T.Group(); l.position.set(s*.12,-.34,0); g.add(l); cyl(.085,.07,.76,trouser,0,-.38,0,l); box(.14,.08,.26,mat(0x14100c),0,-.77,.06,l); return l; });
+  cyl(.24,.21,.68,shirt,0,0,0,g).scale.z=.72; cyl(.247,.222,.52,vest,0,-.04,-.012,g).scale.z=.72;
+  box(.36,.5,.03,mat(0x2f6b73),0,-.38,.17,g);                    // önlük
+  const sh=ball(.23,shirt,0,.34,0,g); sh.scale.set(1.35,.5,.8);
+  const hump=ball(.25,shirt,0,.2,-.17,g); hump.scale.set(1.15,1.05,1); const humpV=ball(.255,vest,0,.18,-.2,g); humpV.scale.set(1.05,.9,.85); // kambur
+  const head=new T.Group(); head.position.set(0,.6,.14); head.rotation.x=.22; g.add(head); ball(.185,skin,0,0,0,head).scale.y=1.12;
+  for(const s of [-1,1]){ ball(.022,mat(0x111111),s*.065,.03,.172,head); const r=mesh(new T.TorusGeometry(.05,.007,6,18),steel,s*.065,.03,.19,head); r.castShadow=false;
+    ball(.038,skin,s*.19,0,0,head); ball(.075,hair,s*.15,.02,-.05,head); }
+  box(.035,.007,.007,steel,0,.035,.19,head); ball(.036,skin,0,-.025,.19,head); const mo=ball(.055,hair,0,-.075,.165,head); mo.scale.set(1.5,.5,.6);
+  // sol kol yanda, sağ el tepside
+  const arm=(a,b)=>{ const d=b.clone().sub(a), c=cyl(.055,.065,d.length(),shirt,0,0,0,g,10); c.position.copy(a).addScaledVector(d,.5); c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()); ball(.062,skin,b.x,b.y,b.z,g); };
+  arm(new T.Vector3(-.3,.32,0),new T.Vector3(-.36,-.28,.04));
+  arm(new T.Vector3(.3,.32,0),new T.Vector3(.43,.02,.2)); arm(new T.Vector3(.43,.02,.2),new T.Vector3(.42,.27,.34));
+  // askılı çay tepsisi
+  const tray=new T.Group(); tray.position.set(.42,-.12,.34); g.add(tray);
+  cyl(.25,.25,.025,steel,0,0,0,tray); for(let i=0;i<3;i++){ const a=i*2.09; const r=cyl(.008,.008,.46,steel,Math.sin(a)*.1,.2,Math.cos(a)*.1,tray,6); r.rotation.set(-Math.cos(a)*.45,0,Math.sin(a)*.45); }
+  const glasses=[0,1,2,3,4].map(i=>tea(Math.sin(i*1.26)*.15,Math.cos(i*1.26)*.15,.02,tray));
+  return {g,legs,head,glasses,tray}; })();
+// gezi yolu; table: o durakta çay bırakılan masa (-1: bizim masa, -2: ocak)
+const ROUTE=[[-.6,-5.1,-2],[-2.3,-3.7,0],[-2.8,-1.4,null],[-2.8,.4,2],[-2.5,.9,-1],[-2.3,2.8,4],[0,3.8,null],[2.3,2.8,5],[2.8,.4,3],[2.5,.9,-1],[2.8,-1.4,null],[2.3,-3.7,1],[.8,-4.8,null]];
+let leg=0, pauseUntil=0, order=false, last=0; nuri.g.position.set(ROUTE[0][0],0,ROUTE[0][1]);
+function animateNuri(now){ const dt=Math.min(.1,(now-last)/1000); last=now; const p=nuri.g.position;
+  let swing=0;
+  if(now>=pauseUntil){ const n=ROUTE[(leg+1)%ROUTE.length], dx=n[0]-p.x, dz=n[1]-p.z, d=Math.hypot(dx,dz), step=(order?1.25:.7)*dt;
+    face(Math.atan2(dx,dz),dt);
+    if(d<=step){ p.x=n[0]; p.z=n[1]; leg=(leg+1)%ROUTE.length; arrive(n[2],now); }
+    else { p.x+=dx/d*step; p.z+=dz/d*step; swing=Math.sin(now/130)*.45; } }
+  else { const t=ROUTE[leg][2], at=t>=0?okey[t].g.position:{x:0,z:t===-2?-6:0}; face(Math.atan2(at.x-p.x,at.z-p.z),dt); }
+  nuri.legs[0].rotation.x=swing; nuri.legs[1].rotation.x=-swing; p.y=Math.abs(swing)*.04;
+  nuri.tray.rotation.z=swing*.08; }
+function face(a,dt){ let d=a-nuri.g.rotation.y; d=Math.atan2(Math.sin(d),Math.cos(d)); nuri.g.rotation.y+=d*Math.min(1,dt*6); }
+function arrive(t,now){
+  if(t===null) return;
+  if(t===-2){ nuri.glasses.forEach(g=>g.visible=true); pauseUntil=now+2500; return; }
+  if(t===-1){ if(!order) return; order=false; pauseUntil=now+3200; ourTeas.forEach(g=>g.visible=true); say('c','Tazeledim, afiyet olsun!'); clink(); }
+  else { pauseUntil=now+2600; okey[t].teas.forEach(g=>g.visible=true); if(Math.random()<.6) say('c',pick(['Çaylar taze!','Tavşan kanı, buyur.','Boşları alıyorum.','Kim istedi demli?'])); }
+  const g=nuri.glasses.find(g=>g.visible); if(g) g.visible=false;
+}
+
+/* ---------- kartlar ---------- */
+const cache={};
+function faceT(c){ const k=c?c.id:'back'; return cache[k]||(cache[k]=tex(256,366,(g,W,H)=>{
+  g.fillStyle='#fbf6ea'; g.fillRect(0,0,W,H); g.strokeStyle='#8d7b62'; g.lineWidth=6; g.strokeRect(3,3,W-6,H-6);
+  if(!c){ g.fillStyle='#8f2418'; g.fillRect(18,18,W-36,H-36); g.strokeStyle='#e8c27a'; g.lineWidth=3; g.save(); g.beginPath(); g.rect(26,26,W-52,H-52); g.clip(); for(let i=-H;i<W+H;i+=26){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+H,H); g.moveTo(i,0); g.lineTo(i-H,H); g.stroke(); } g.restore(); return; }
+  g.fillStyle=red(c)?'#b3261e':'#1d1a17'; g.textAlign='center';
+  for(let i=0;i<2;i++){ g.save(); if(i){ g.translate(W,H); g.rotate(Math.PI); } g.font='bold 74px Georgia,serif'; g.fillText(rl(c.r),52,76); g.font='64px serif'; g.fillText(SYM[c.s],52,138); g.restore(); }
+  g.font='150px serif'; g.textBaseline='middle'; g.fillText(SYM[c.s],W/2,H/2+8);
+})); }
+const CW=.36, CH=.515, cardG=new T.PlaneGeometry(CW,CH);
+function card3(c){ const g=new T.Group();
+  const f=new T.Mesh(cardG,new T.MeshStandardMaterial({map:faceT(c),roughness:.6,emissive:0x222018})); f.receiveShadow=true; g.add(f);
+  const b=new T.Mesh(cardG,new T.MeshStandardMaterial({map:faceT(null),roughness:.6})); b.rotation.y=Math.PI; g.add(b); scene.add(g); return g; }
+const tweens=[];
+function move(o,pos,quat,ms,arc=0){ return new Promise(done=>tweens.push({o,p0:o.position.clone(),p1:pos,q0:o.quaternion.clone(),q1:quat,t0:performance.now(),ms,arc,done})); }
+const flat=(angle,down)=>new T.Quaternion().setFromEuler(new T.Euler(down?Math.PI/2:-Math.PI/2,0,angle,'YXZ'));
+const SEAT=[new T.Vector3(0,.3,1.45),new T.Vector3(1.35,.35,0),new T.Vector3(0,.35,-1.35),new T.Vector3(-1.35,.35,0)];
+let pileObjs=[], handObjs=[[],[],[],[]], deckObj=null, wonObjs=[null,null];
+function stack(n,x,z){ if(!n) return null; const h=n*.0025; const side=mat(0xe9e0cc), top=mat(0xffffff,{map:faceT(null)});
+  return mesh(new T.BoxGeometry(CW,h,CH),[side,side,top,side,side,side],x,h/2,z); }
+function drop(o){ if(o) scene.remove(o); }
+function pilePos(i){ return new T.Vector3(Math.sin(i*7.3)*.045,.004+i*.0016,Math.cos(i*4.1)*.04-.05); }
+const pileQ=(i,down)=>flat(Math.sin(i*3.7)*.4,down);
+function syncHands(){ for(const p of [1,2,3]){ handObjs[p].forEach(drop); handObjs[p]=[];
+    const n=st.hands[p].length, base=people[p].g;
+    for(let i=0;i<n;i++){ const o=card3(null), k=i-(n-1)/2;
+      o.position.copy(base.localToWorld(new T.Vector3(k*.12,.28-Math.abs(k)*.018,.68+i*.003)));
+      o.quaternion.copy(base.quaternion); o.rotateZ(-k*.17); o.scale.setScalar(.8); handObjs[p].push(o); } } }
+function syncTable(){ drop(deckObj); deckObj=stack(st.deck.length,-.62,.05);
+  wonObjs.forEach(drop); wonObjs=[stack(st.won[0].length,.62,.78),stack(st.won[1].length,.92,.05)]; }
+
+/* ---------- ses, konuşma ---------- */
+let soundOn=true, ac;
+function tone(freq,len,type,vol){ if(!soundOn||!ac) return; const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(vol,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+len); }
+const snap=()=>tone(150,.09,'triangle',.25);
+const clink=()=>{ tone(1900,.18,'sine',.08); setTimeout(()=>tone(2300,.22,'sine',.06),90); };
+$('sound').onclick=e=>{ soundOn=!soundOn; e.target.textContent='Ses: '+(soundOn?'açık':'kapalı'); e.target.setAttribute('aria-pressed',soundOn); };
+const bubbles={};
+const el=(cls,txt)=>{ const d=document.createElement('div'); d.className=cls; d.textContent=txt; $('labels').appendChild(d); return d; };
+const tags=[1,2,3].map(p=>({p,d:el('tag',NAMES[p]+(p===2?' · ortağın':''))}));
+function say(p,text){ bubbles[p]?.d.remove(); const b={d:el('bubble',text)}; bubbles[p]=b; if(people[p]) people[p].wave=performance.now(); setTimeout(()=>{ b.d.remove(); if(bubbles[p]===b) delete bubbles[p]; },2600); }
+const CHAT=[
+  ['Selamünaleyküm','', ['Aleykümselam!','Hoş geldin, otur.','Selam yeğenim.']],
+  ['Eline sağlık ortak','p',['Sağ ol, daha dur.','Biz bu işi biliriz.','Sen de iyi gidiyorsun.']],
+  ['Şansa bak!','r',['Şans değil, ustalık.','Kıskanma, oyna.','Daha yeni başladık.']],
+  ['Hadi be abi!','r',['Acele işe şeytan karışır.','Düşünüyoruz herhalde.','Çayını iç, sabret.']],
+  ['Çaylar benden','t',['Eyvallah!','Demli olsun.','Adamsın!']],
+];
+let chatLock=0;
+CHAT.forEach(([text,to,replies],ci)=>{ const b=document.createElement('button'); b.textContent=text; b.onclick=()=>{
+  if(performance.now()<chatLock) return; chatLock=performance.now()+2500; if(net){ send({t:'chat',i:ci}); return; } say(0,text);
+  const who=to==='p'?2:to==='r'?pick([1,3]):pick([1,2,3]);
+  setTimeout(()=>say(who,pick(replies)),900); if(to==='t'){ order=true; ourTeas.forEach(g=>g.visible=false); setTimeout(()=>say('c','Hemen geliyor!'),1800); } }; $('chat').appendChild(b); });
+
+/* ---------- oyun akışı ---------- */
+let st=null, total=[0,0], dealer=3, busy=true, net=null, ws=null;
+function drawScore(){ const pt=t=>st?st.won[t].reduce((a,c)=>a+Pisti.value(c),0)+st.pisti[t]:0;
+  $('score').innerHTML=['Biz','Onlar'].map((n,t)=>`<div><b>${n}</b><b>${total[t]}</b></div><small>bu el ${pt(t)} puan, ${st?st.won[t].length:0} kart</small>`).join(''); }
+function drawHand(){ const h=$('hand'); h.textContent=''; if(!st) return;
+  st.hands[0].forEach(c=>{ const b=document.createElement('button'); b.className='card'+(red(c)?' red':''); b.disabled=busy||st.turn!==0; b.setAttribute('aria-label',label(c)+' at');
+    b.innerHTML=`<div class="c">${rl(c.r)}<span>${SYM[c.s]}</span></div><div class="m">${SYM[c.s]}</div>`; b.onclick=()=>turn(0,c.id); h.appendChild(b); }); }
+const msg=t=>$('msg').textContent=t;
+function flash(t){ const f=$('flash'); f.textContent=t; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
+async function next(){
+  drawScore(); syncTable();
+  if(st.over) return finish();
+  const p=st.turn; busy=p!==0; drawHand();
+  tags.forEach(t=>t.d.classList.toggle('on',t.p===p));
+  msg(p===0?'Sıra sende':'Sıra '+NAMES[p]+' oyuncusunda');
+  if(p!==0&&!net){ await wait(900+Math.random()*700); turn(p,Pisti.botChoose(st,p)); }
+}
+async function turn(p,id,ev,view){
+  if(!ev){ if(p===0&&(busy||st.turn!==0)) return;
+    if(net&&p===0){ busy=true; drawHand(); send({t:'play',id}); return; } }
+  busy=true;
+  const idx=pileObjs.length, from=p?handObjs[p][0].position.clone():SEAT[0].clone();
+  const r=ev||Pisti.play(st,p,id); if(view) st=view; drawHand();
+  if(p) drop(handObjs[p].pop());
+  const o=card3(r.card); o.position.copy(from); o.quaternion.copy(flat(0,false)); pileObjs.push(o);
+  msg((p?NAMES[p]+': ':'Attın: ')+label(r.card));
+  await move(o,pilePos(idx),pileQ(idx,false),420,.3); snap();
+  if(r.captured){
+    await wait(650);
+    const t=Pisti.team(p);
+    if(r.pisti){ flash(r.pisti===20?'ÇİFT PİŞTİ!':'PİŞTİ!'); clink();
+      if(!net) setTimeout(()=>say(t?pick([1,3]):2,pick(['Pişti! Yaz oraya!','Oh, mis gibi!','Böyle alınır!'])),300);
+      if(!net) setTimeout(()=>say(t?2:pick([1,3]),pick(['Hay aksi!','Olacak iş değil.','Bunu not ettim.'])),1500); }
+    msg((p===0?'Yeri aldın':NAMES[p]+' yeri aldı')+(r.pisti?`, +${r.pisti} puan`:''));
+    await take(t);
+    if(r.pisti) await wait(1000);
+  }
+  if(r.leftover){ msg('Yerde kalanlar '+(r.leftover.team?'rakiplere':'size')+' gitti'); await wait(900); await take(r.leftover.team); }
+  if(r.dealt){ await wait(300); msg('Kartlar dağıtılıyor'); await dealAnim(); }
+  syncHands(); next();
+}
+async function take(t){ const dest=new T.Vector3(t?.92:.62,.05,t?.05:.78); const objs=pileObjs; pileObjs=[];
+  await Promise.all(objs.map((o,i)=>move(o,dest,flat(0,true),450+i*8,.18))); objs.forEach(drop); }
+async function dealAnim(){
+  for(let i=0;i<16;i++){ const p=(st.dealer+1+i)%4, o=card3(null); o.position.set(-.62,.15,.05); o.quaternion.copy(flat(0,true));
+    move(o,SEAT[p],flat(p*Math.PI/2,true),300,.25).then(()=>drop(o)); snap(); await wait(75); }
+  await wait(320);
+}
+async function startRound(view){
+  $('modal').hidden=true; busy=true; if(!view) dealer=(dealer+1)%4;
+  [...pileObjs,...handObjs.flat()].forEach(drop); pileObjs=[]; handObjs=[[],[],[],[]];
+  st=view||Pisti.newRound(dealer); drawScore(); syncTable(); $('hand').textContent='';
+  msg('Deste karılıyor');
+  const cards=Array.from({length:14},()=>{ const o=card3(null); o.position.set(-.1,.02,0); o.quaternion.copy(flat(0,true)); return o; });
+  for(let n=0;n<3;n++){
+    await Promise.all(cards.map((o,i)=>move(o,new T.Vector3(i%2?.25:-.25,.02+i*.004,0),flat((i%2?-.3:.3),true),230)));
+    for(let i=0;i<cards.length;i++){ move(cards[i],new T.Vector3(0,.02+i*.004,0),flat(0,true),130); snap(); await wait(35); }
+    await wait(180);
+  }
+  cards.forEach(drop);
+  for(let i=0;i<4;i++){ const o=card3(st.pile[i]), down=i<3; o.position.set(-.62,.15,.05); o.quaternion.copy(flat(0,true)); pileObjs.push(o); await move(o,pilePos(i),pileQ(i,down),230,.15); snap(); }
+  await dealAnim(); syncHands(); next();
+}
+function finish(){
+  const s=Pisti.score(st); total=total.map((v,t)=>v+s[t].total); drawScore(); drawHand();
+  const done=Math.max(...total)>=101 && total[0]!==total[1];
+  const rows=[['As','aces'],['Vale','jacks'],['Sinek 2','club2'],['Karo 10','diamond10'],['Çok kart','majority'],['Pişti','pisti'],['Bu el','total']];
+  $('box').innerHTML=`<h2>${done?(total[0]>total[1]?'Maçı kazandınız!':'Maçı onlar aldı'):'El bitti'}</h2><table><tr><th></th><th>Biz</th><th>Onlar</th></tr>${rows.map(([n,k])=>`<tr><td>${n}</td><td>${s[0][k]}</td><td>${s[1][k]}</td></tr>`).join('')}<tr><th>Toplam</th><th>${total[0]}</th><th>${total[1]}</th></tr></table>${net?'<p class="sub">Yeni '+(done?'maç':'el')+' birazdan başlıyor…</p>':'<button class="go" id="again">'+(done?'Yeni maç':'Sıradaki el')+'</button>'}`;
+  $('modal').hidden=false;
+  if($('again')) $('again').onclick=()=>{ if(done){ total=[0,0]; } startRound(); };
+}
+let inMenu=true;
+function showMenu(){ inMenu=true; $('app').classList.add('menu'); $('modal').className='title';
+  $('box').innerHTML='<h1>Kahvehane<br>Pişti</h1><p class="sub">Dostlar Kıraathanesi · eşli oyun · 4 kişilik masa</p><div class="menu-btns"><button class="go" id="start">Oyuna Başla</button><button id="how">Nasıl Oynanır</button>'+(ONLINE?'<button id="onl">Online Oda</button>':'<button disabled>Online Oda (sunucu gerekir)</button>')+'</div>';
+  $('start').onclick=startGame; $('how').onclick=showHow; if(ONLINE) $('onl').onclick=()=>showOnline(); }
+function showHow(){ $('modal').className='';
+  $('box').innerHTML='<h2>Nasıl Oynanır</h2><p>Eşli oyun: karşında oturan <b>Hasan Abi</b> ortağın. Rakiplerin <b>Rıza</b> ile <b>Cemal Dayı</b>. Şimdilik üçünü de bilgisayar oynuyor.</p><p>Yerdeki üst kartın aynısını ya da <b>vale</b> atarsan yeri alırsın. Yerde tek kart varken aynısını atarsan <b>pişti</b> (10), valeye vale ile 20 puan.</p><p>As ve vale 1, sinek 2\'li 2, karo 10\'lu 3, çok kart 3 puan. 101\'e ilk ulaşan takım kazanır.</p><p>Etrafa (arkana bile) bakmak için ekranı sürükle. Atmak için kartına dokun. Çay istersen "Çaylar benden" de.</p><button class="go" id="back">Geri</button>';
+  $('back').onclick=showMenu; }
+function startGame(){ inMenu=false; $('app').classList.remove('menu'); $('modal').className=''; yaw=0; pitch=0;
+  const A=window.AudioContext||window.webkitAudioContext; if(A&&!ac) ac=new A(); say(1,'Hoş geldin!'); drop(idleDeck); startRound(); }
+
+
+/* ---------- online ---------- */
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const send=o=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); };
+const Q=[]; let qRun=false;
+function enqueue(fn){ Q.push(fn); if(!qRun) runQ(); }
+async function runQ(){ qRun=true; while(Q.length){ try{ await Q.shift()(); }catch(e){ console.error(e); } } qRun=false; }
+const lsGet=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+let myName=lsGet('pisti-name')||'', retry=0;
+const note=t=>{ const n=$('note'); if(n) n.textContent=t; else msg(t); };
+const localSeat=s=>(s-net.seat+4)%4;
+function setNames(v){ for(let l=0;l<4;l++) NAMES[l]=l===0?'Sen':v.names[l]; tags.forEach(t=>{ t.d.textContent=NAMES[t.p]+(t.p===2?' · ortağın':''); }); }
+function connect(first){
+  ws=new WebSocket(location.origin.replace(/^http/,'ws'));
+  ws.onopen=()=>{ retry=0; if(first) first(); };
+  ws.onmessage=e=>{ let m; try{ m=JSON.parse(e.data); }catch(x){ return; } onNet(m); };
+  ws.onclose=()=>{
+    if(net&&net.room&&retry<12){ retry++; msg('Bağlantı koptu, yeniden deneniyor…');
+      setTimeout(()=>connect(()=>send({t:'join',room:net.room,token:net.token,name:net.name})),1500); }
+    else if(net&&net.room) msg('Bağlantı koptu. Sayfayı yenile.');
+    else if(net){ net=null; note('Sunucuya bağlanılamadı'); } };
+}
+function onNet(m){
+  switch(m.t){
+    case 'joined':
+      net={room:m.room,seat:m.seat,token:m.token,host:m.host,name:net?net.name:myName}; lsSet('pisti-'+m.room,m.token); break;
+    case 'lobby': if(net&&net.room){ net.host=m.host; if(m.phase==='lobby') showLobby(m); } break;
+    case 'round': enqueue(()=>{ inMenu=false; yaw=0; pitch=0; total=m.totals; setNames(m.view);
+      $('app').classList.remove('menu'); $('modal').className=''; drop(idleDeck); return startRound(m.view); }); break;
+    case 'move': enqueue(()=>{ setNames(m.view); return turn(m.ev.player,null,m.ev,m.view); }); break;
+    case 'over': enqueue(()=>{ st=m.view; total=m.prior; finish(); }); break;
+    case 'sync': enqueue(()=>resume(m)); break;
+    case 'chat': { if(!net||net.seat===undefined) break; say(localSeat(m.seat),m.text);
+      if(m.i===4){ order=true; ourTeas.forEach(g=>g.visible=false); setTimeout(()=>say('c','Hemen geliyor!'),1800); } break; }
+    case 'error': note(m.msg);
+      if(net&&!net.room){ net=null; try{ ws.close(); }catch(e){} }
+      else if(st&&!st.over&&st.turn===0){ busy=false; drawHand(); } break;
+  }
+}
+function resume(m){
+  Q.length=0; inMenu=false; yaw=0; pitch=0; $('app').classList.remove('menu'); $('modal').className=''; drop(idleDeck);
+  [...pileObjs,...handObjs.flat()].forEach(drop); pileObjs=[]; handObjs=[[],[],[],[]];
+  st=m.view; total=m.prior; setNames(st);
+  if(m.phase==='over'){ finish(); return; }
+  $('modal').hidden=true;
+  st.pile.forEach((c,i)=>{ const o=card3(c); o.position.copy(pilePos(i)); o.quaternion.copy(pileQ(i,i<st.hidden)); pileObjs.push(o); });
+  syncHands(); drawScore(); syncTable(); busy=true; next();
+}
+function showOnline(code){
+  $('modal').className=''; $('modal').hidden=false;
+  $('box').innerHTML='<h2>Online Oda</h2><label class="f">Adın<input id="nm" maxlength="16" autocomplete="off"></label><button class="go" id="mk">Yeni oda kur</button><p class="sub" style="margin:12px 0 4px">ya da oda koduyla katıl</p><div class="row"><input id="cd" maxlength="4" autocomplete="off" placeholder="KOD" aria-label="Oda kodu"><button id="jn">Katıl</button></div><p id="note" class="note"></p><button id="bk">Geri</button>';
+  $('nm').value=myName; $('cd').value=code||'';
+  const name=()=>{ myName=($('nm').value.trim()||'Oyuncu').slice(0,16); lsSet('pisti-name',myName); return myName; };
+  $('mk').onclick=()=>{ net={name:name()}; note('Bağlanılıyor…'); connect(()=>send({t:'create',name:myName})); };
+  $('jn').onclick=()=>{ const c=$('cd').value.trim().toUpperCase(); if(c.length!==4) return note('Oda kodu 4 harf olmalı');
+    net={name:name()}; note('Bağlanılıyor…'); connect(()=>send({t:'join',room:c,name:myName,token:lsGet('pisti-'+c)||undefined})); };
+  $('bk').onclick=showMenu;
+}
+function showLobby(m){
+  if(!net||net.seat===undefined) return;
+  const where=['Sen','Sağında · rakip','Karşında · ortağın','Solunda · rakip'];
+  const rows=[0,1,2,3].map(l=>{ const s=m.seats[(l+net.seat)%4];
+    return '<li><span>'+where[l]+'</span><b>'+(s?esc(s.name)+(s.bot?' (bilgisayar)':(s.on?'':' (bağlantı yok)')):'boş')+'</b></li>'; }).join('');
+  const host=m.host===net.seat;
+  $('modal').className=''; $('modal').hidden=false;
+  $('box').innerHTML='<h2>Oda '+esc(m.room)+'</h2><p>Arkadaşlarına bu kodu ya da bağlantıyı gönder. Karşındaki ortağın olur.</p><ol>'+rows+'</ol>'
+    +(host?'<button class="go" id="st">Oyunu başlat</button><p class="sub" style="margin:6px 0 0">Boş koltuklara bilgisayar oturur.</p>':'<p class="sub">Ev sahibi başlatınca oyun açılır.</p>')
+    +'<button id="cp">Bağlantıyı kopyala</button><p id="note" class="note"></p><button id="lv">Odadan çık</button>';
+  const link=location.origin+location.pathname+'?oda='+m.room;
+  if(host) $('st').onclick=()=>send({t:'start'});
+  $('cp').onclick=()=>{ try{ navigator.clipboard.writeText(link).then(()=>note('Kopyalandı'),()=>note(link)); }catch(e){ note(link); } };
+  $('lv').onclick=()=>{ location.href=location.pathname; };
+}
+
+/* ---------- kamera ve döngü ---------- */
+let yaw=0,pitch=0,drag=null,basePitch=-.45, W=0,H=0;
+const cv=$('scene');
+cv.onpointerdown=e=>{ drag=[e.clientX,e.clientY]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove=e=>{ if(!drag) return; yaw=Math.max(-3.14,Math.min(3.14,yaw+(e.clientX-drag[0])*.005)); pitch=Math.max(-.35,Math.min(.65,pitch+(e.clientY-drag[1])*.003)); drag=[e.clientX,e.clientY]; };
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+addEventListener('keydown',e=>{ if(e.key==='ArrowLeft') yaw=Math.min(3.14,yaw+.15); if(e.key==='ArrowRight') yaw=Math.max(-3.14,yaw-.15); });
+function resize(){ W=$('app').clientWidth; H=$('app').clientHeight; renderer.setSize(W,H,false); const a=W/H; cam.aspect=a;
+  const tall=a<1;
+  cam.fov=tall?Math.min(92,2*Math.atan(Math.tan(33*Math.PI/180)/a)*180/Math.PI):Math.max(52,Math.min(66,90/a+10));
+  cam.position.set(0,tall?2.05:1.65,tall?2.9:2.55); basePitch=tall?-.56:-.5; cam.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize();
+const v=new T.Vector3();
+function place(d,p,y){ v.set(0,y,0); (p==='c'?nuri:people[p]).g.localToWorld(v); v.project(cam); d.style.display=v.z<1?'':'none';
+  const half=d.offsetWidth/2+6; d.style.left=Math.max(half,Math.min(W-half,(v.x+1)/2*W))+'px'; d.style.top=Math.max(d.className==='bubble'?110:90,(1-v.y)/2*H)+'px'; }
+function loop(now){
+  requestAnimationFrame(loop);
+  for(let i=tweens.length-1;i>=0;i--){ const t=tweens[i], k=Math.min(1,(now-t.t0)/t.ms), e=k<0?0:k*k*(3-2*k);
+    t.o.position.lerpVectors(t.p0,t.p1,e); t.o.position.y+=Math.sin(Math.PI*e)*t.arc; t.o.quaternion.slerpQuaternions(t.q0,t.q1,e);
+    if(k>=1){ tweens.splice(i,1); t.done(); } }
+  if(inMenu){ yaw=Math.sin(now/7000)*.55; pitch=.04; }
+  cam.rotation.set(basePitch+pitch,yaw,0);
+  for(const p in people){ const q=people[p], s=now/1000+q.phase, w=(now-q.wave)/1400;
+    q.head.rotation.y=Math.sin(s*.5)*.18; q.head.rotation.x=Math.sin(s*.9)*.04+(w<1?Math.sin(w*18)*.12*(1-w):0);
+    q.arms[0].rotation.x=w<1&&q.wave?-Math.sin(Math.PI*w)*.9:0; }
+  animateOkey(now); animateNuri(now);
+  cam.updateMatrixWorld(); scene.updateMatrixWorld();
+  tags.forEach(t=>place(t.d,t.p,1.27)); for(const p in bubbles){ if(p!=='0') place(bubbles[p].d,p,p==='c'?1.05:1.42); else Object.assign(bubbles[p].d.style,{left:'50%',top:'calc(100% - 225px)'}); }
+  renderer.render(scene,cam);
+}
+// boş masada destesi hazır görünüm
+const idleDeck=stack(52,0,0);
+drawScore(); $('app').classList.add('menu'); showMenu();
+if(ONLINE){ const c=new URLSearchParams(location.search).get('oda'); if(c) showOnline(c.toUpperCase().slice(0,4)); }
+requestAnimationFrame(loop);
+})();
+</script>
